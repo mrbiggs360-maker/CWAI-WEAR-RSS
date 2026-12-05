@@ -1,0 +1,62 @@
+{
+
+"name": "CWAI FEED",
+
+"short_name": "CWAI FEED",
+
+"description": "OLED-optimized minimalist wearable RSS & Atom feed reader with AI briefing summaries.",
+
+"version": "1.1.0",
+
+"start_url": "./index.html",
+
+"scope": "./",
+
+"display": "standalone",
+
+"orientation": "portrait",
+
+"background_color": "#000000",
+
+"theme_color": "#000000",
+
+"categories": [
+
+"news",
+
+"productivity",
+
+"utilities"
+
+],
+
+"icons": [
+
+{
+
+"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23000000'/%3E%3Ccircle cx='58' cy='134' r='14' fill='%233b82f6'/%3E%3Cpath d='M44 92a56 56 0 0 1 56 56h20a76 76 0 0 0-76-76v20zm0-36a92 92 0 0 1 92 92h20C156 86.1 105.9 36 44 36v20z' fill='%233b82f6'/%3E%3C/svg%3E",
+
+"sizes": "192x192",
+
+"type": "image/svg+xml",
+
+"purpose": "any maskable"
+
+},
+
+{
+
+"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23000000'/%3E%3Ccircle cx='154' cy='358' r='36' fill='%233b82f6'/%3E%3Cpath d='M118 246a148 148 0 0 1 148 148h54c0-111.6-90.4-202-202-202v54zm0-96c134.8 0 244 109.2 244 244h54c0-164.6-133.4-298-298-298v54z' fill='%233b82f6'/%3E%3C/svg%3E",
+
+"sizes": "512x512",
+
+"type": "image/svg+xml",
+
+"purpose": "any maskable"
+
+}
+
+]
+
+}
+
