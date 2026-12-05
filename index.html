@@ -1,0 +1,1836 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+  <title>CWAI FEED 1.1</title>
+  <link id="pwa-manifest-link" rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#000000">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <style>
+    :root {
+      --app-bg: #000000;
+      --b-fz: 18px;
+    }
+    *, ::before, ::after {
+      box-sizing: border-box;
+      border-width: 0;
+      border-style: solid;
+      border-color: #e5e7eb;
+    }
+    body {
+      margin: 0;
+      background-color: var(--app-bg);
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
+      font-size: calc(var(--b-fz) * 0.8);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, input, textarea {
+      font-family: inherit;
+      font-size: 100%;
+      font-weight: inherit;
+      line-height: inherit;
+      color: inherit;
+      margin: 0;
+      padding: 0;
+      background-color: transparent;
+      background-image: none;
+    }
+    button { cursor: pointer; }
+    input::placeholder, textarea::placeholder { color: #6b7280; opacity: 1; }
+
+    /* Solid OLED-optimized surfaces (No GPU backdrop-filter blur) */
+    .glass {
+      background: rgba(0, 0, 0, 0.94);
+    }
+    .glass-heavy {
+      background: #000000;
+    }
+
+    /* Wearable Viewport Safe-Area Ergonomics */
+    .wear-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: max(15vh, 64px, env(safe-area-inset-top)) max(15vw, 12px, env(safe-area-inset-right)) calc(76px + max(12vh, env(safe-area-inset-bottom))) max(15vw, 12px, env(safe-area-inset-left));
+      overflow-y: auto;
+      scroll-behavior: smooth;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Feed Card styling modeled on .ai-msg */
+    .feed-card {
+      width: 100%;
+      padding: 12px 14px;
+      background-color: rgba(31, 41, 55, 0.45);
+      color: #d1d5db;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      margin-bottom: 12px;
+      text-align: left;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      cursor: pointer;
+      opacity: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .feed-card:active {
+      background-color: rgba(31, 41, 55, 0.85);
+      transform: scale(0.985);
+    }
+    .feed-card.unread {
+      border-left: 3px solid #3b82f6;
+      background-color: rgba(31, 41, 55, 0.56);
+    }
+    .feed-card.read {
+      opacity: 0.76;
+    }
+
+    /* Reactive typography scaling */
+    .card-meta {
+      font-size: calc(var(--b-fz) * 0.62) !important;
+    }
+    .card-title {
+      font-size: calc(var(--b-fz) * 0.88) !important;
+      line-height: 1.35;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .card-snippet {
+      font-size: calc(var(--b-fz) * 0.74) !important;
+      line-height: 1.4;
+      color: #9ca3af;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .reader-title {
+      font-size: calc(var(--b-fz) * 1.05) !important;
+      line-height: 1.35;
+    }
+    .reader-body {
+      font-size: calc(var(--b-fz) * 0.85) !important;
+      line-height: 1.55;
+    }
+    #digest-txt {
+      font-size: calc(var(--b-fz) * 0.82) !important;
+      line-height: 1.5;
+    }
+    #feed-url-inp, #feed-search-inp, #api-inp {
+      font-size: calc(var(--b-fz) * 0.76) !important;
+    }
+    .modal-overlay label {
+      font-size: calc(var(--b-fz) * 0.62) !important;
+    }
+
+    /* Fixed Auto-Hiding Header */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      min-height: max(15vh, 54px, env(safe-area-inset-top));
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Fullscreen Watch Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      padding: max(15vh, 60px, env(safe-area-inset-top)) max(15vw, 12px, env(safe-area-inset-right)) max(15vh, 60px, env(safe-area-inset-bottom)) max(15vw, 12px, env(safe-area-inset-left));
+      transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .modal-closed { opacity: 0; pointer-events: none; transform: scale(0.95); }
+    .modal-open { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+    .session-item {
+      background: rgba(31, 41, 55, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: calc(var(--b-fz) * 0.72) !important;
+      color: #e5e7eb;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .session-item:active { background: rgba(31, 41, 55, 0.9); }
+    .session-active { border-color: rgba(59, 130, 246, 0.55); background: rgba(37, 99, 235, 0.18); }
+
+    input[type=range] { appearance: none; width: 100%; height: 6px; background: #374151; border-radius: 5px; }
+    input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; background: #3b82f6; border-radius: 50%; cursor: pointer; }
+
+    .pill-btn {
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: calc(var(--b-fz) * 0.62) !important;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(31, 41, 55, 0.45);
+      color: #9ca3af;
+      transition: all 0.2s;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+      shrink: 0;
+    }
+    .pill-btn:active { transform: scale(0.96); }
+    .pill-active { background: rgba(37, 99, 235, 0.25); border-color: rgba(59, 130, 246, 0.5); color: #60a5fa; }
+
+    /* Keyframes & Animations */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-enter-card {
+      animation: slideUpFade 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+
+    /* Toast Notification */
+    #toast-box {
+      position: fixed;
+      top: max(16vh, 66px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 90;
+      background: rgba(17, 24, 39, 0.96);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #e5e7eb;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    }
+    #toast-box.toast-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Inlined Utility Classes */
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .min-w-0 { min-width: 0px; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .grid { display: grid; }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .block { display: block; }
+    .hidden { display: none; }
+    .fixed { position: fixed; }
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .bottom-0 { bottom: 0px; }
+    .left-0 { left: 0px; }
+    .right-0 { right: 0px; }
+    .right-2 { right: 0.5rem; }
+    .top-0\.5 { top: 0.125rem; }
+    .right-0\.5 { right: 0.125rem; }
+    .top-1\/2 { top: 50%; }
+    .-translate-y-1\/2 { transform: translateY(-50%); }
+    .z-40 { z-index: 40; }
+
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .p-1 { padding: 0.25rem; }
+    .p-1\.5 { padding: 0.375rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .pb-6 { padding-bottom: 1.5rem; }
+    .pl-1 { padding-left: 0.25rem; }
+    .pr-2 { padding-right: 0.5rem; }
+    .pr-10 { padding-right: 2.5rem; }
+    .pb-\[max\(12vh\,8px\,env\(safe-area-inset-bottom\)\)\] { padding-bottom: max(12vh, 8px, env(safe-area-inset-bottom)); }
+    .pl-\[max\(15vw\,8px\,env\(safe-area-inset-left\)\)\] { padding-left: max(15vw, 8px, env(safe-area-inset-left)); }
+    .pr-\[max\(15vw\,8px\,env\(safe-area-inset-right\)\)\] { padding-right: max(15vw, 8px, env(safe-area-inset-right)); }
+    .m-0 { margin: 0px; }
+    .ml-1 { margin-left: 0.25rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-1\.5 { margin-bottom: 0.375rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-2\.5 { margin-bottom: 0.625rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mt-auto { margin-top: auto; }
+
+    .w-1\.5 { width: 0.375rem; }
+    .h-1\.5 { height: 0.375rem; }
+    .w-2 { width: 0.5rem; }
+    .h-2 { height: 0.5rem; }
+    .w-9 { width: 2.25rem; }
+    .h-9 { height: 2.25rem; }
+    .h-10 { height: 2.5rem; }
+    .h-11 { height: 2.75rem; }
+    .w-full { width: 100%; }
+    .max-h-\[180px\] { max-height: 180px; }
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-\[9px\] { font-size: 9px; }
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .text-\[13px\] { font-size: 13px; }
+    .text-\[clamp\(9px\,2\.5vw\,11px\)\] { font-size: clamp(9px, 2.5vw, 11px); }
+    .text-\[clamp\(10px\,3vw\,12px\)\] { font-size: clamp(10px, 3vw, 12px); }
+    .text-\[clamp\(11px\,3vw\,13px\)\] { font-size: clamp(11px, 3vw, 13px); }
+    .text-\[clamp\(14px\,4vw\,16px\)\] { font-size: clamp(14px, 4vw, 16px); }
+
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .tracking-wide { letter-spacing: 0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .uppercase { text-transform: uppercase; }
+    .leading-relaxed { line-height: 1.625; }
+    .whitespace-pre-wrap { white-space: pre-wrap; }
+    .break-all { word-break: break-all; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .text-white { color: #ffffff; }
+    .text-gray-200 { color: #e5e7eb; }
+    .text-gray-300 { color: #d1d5db; }
+    .text-gray-400 { color: #9ca3af; }
+    .text-gray-500 { color: #6b7280; }
+    .text-blue-300 { color: #93c5fd; }
+    .text-blue-400 { color: #60a5fa; }
+    .text-blue-500 { color: #3b82f6; }
+    .text-green-400 { color: #4ade80; }
+    .text-yellow-400 { color: #facc15; }
+    .text-red-400 { color: #f87171; }
+    .hover\:text-blue-300:hover { color: #93c5fd; }
+    .hover\:text-blue-400:hover { color: #60a5fa; }
+    .hover\:text-red-400:hover { color: #f87171; }
+    .hover\:text-white:hover { color: #ffffff; }
+    .active\:text-white:active { color: #ffffff; }
+
+    .bg-black\/20 { background-color: rgba(0, 0, 0, 0.2); }
+    .bg-black\/40 { background-color: rgba(0, 0, 0, 0.4); }
+    .bg-black\/95 { background-color: rgba(0, 0, 0, 0.95); }
+    .bg-gray-600 { background-color: #4b5563; }
+    .bg-gray-800\/40 { background-color: rgba(31, 41, 55, 0.4); }
+    .bg-gray-800\/60 { background-color: rgba(31, 41, 55, 0.6); }
+    .bg-gray-800\/80 { background-color: rgba(31, 41, 55, 0.8); }
+    .bg-blue-500 { background-color: #3b82f6; }
+    .bg-blue-600 { background-color: #2563eb; }
+    .bg-blue-600\/20 { background-color: rgba(37, 99, 235, 0.2); }
+    .bg-red-500\/10 { background-color: rgba(239, 68, 68, 0.1); }
+    .hover\:bg-blue-500:hover { background-color: #3b82f6; }
+    .active\:bg-blue-600:active { background-color: #2563eb; }
+    .active\:bg-gray-800\/80:active { background-color: rgba(31, 41, 55, 0.8); }
+    .active\:bg-red-500\/20:active { background-color: rgba(239, 68, 68, 0.2); }
+
+    .border { border-width: 1px; }
+    .border-t { border-top-width: 1px; }
+    .border-b { border-bottom-width: 1px; }
+    .border-white\/5 { border-color: rgba(255, 255, 255, 0.05); }
+    .border-white\/10 { border-color: rgba(255, 255, 255, 0.1); }
+    .border-blue-400\/20 { border-color: rgba(96, 165, 250, 0.2); }
+    .border-blue-500\/30 { border-color: rgba(59, 130, 246, 0.3); }
+    .border-red-500\/20 { border-color: rgba(239, 68, 68, 0.2); }
+    .focus\:border-blue-500\/50:focus { border-color: rgba(59, 130, 246, 0.5); }
+
+    .rounded { border-radius: 0.25rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1); }
+    .shadow-blue-900\/30 { box-shadow: 0 10px 15px -3px rgba(30, 58, 138, 0.3), 0 4px 6px -4px rgba(30, 58, 138, 0.3); }
+    .shadow-\[0_0_8px_rgba\(59\,130\,246\,0\.6\)\] { box-shadow: 0 0 8px rgba(59, 130, 246, 0.6); }
+
+    .opacity-80 { opacity: 0.8; }
+    .focus\:outline-none:focus { outline: 2px solid transparent; outline-offset: 2px; }
+    .transition { transition-property: color, background-color, border-color, opacity, box-shadow, transform; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    .transition-all { transition-property: all; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    .transition-colors { transition-property: color, background-color, border-color; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    .transition-transform { transition-property: transform; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
+    .active\:scale-95:active { transform: scale(0.95); }
+    .no-underline { text-decoration: none; }
+  </style>
+</head>
+<body>
+  <!-- Non-blocking Toast Message -->
+  <div id="toast-box">Synced</div>
+
+  <!-- Fixed Auto-Hiding Header -->
+  <div class="header glass">
+    <div class="flex items-center gap-1.5 opacity-80 mb-1">
+      <span id="status-dot" class="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]"></span>
+      <span class="text-[clamp(10px,3vw,12px)] font-bold tracking-wide text-gray-300">CWAI FEED 1.1</span>
+      <span id="sync-badge" class="text-[9px] font-medium text-gray-400 ml-1">Synced</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button id="digest-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="AI Briefing">
+        <i class="ri-article-line text-[clamp(14px,4vw,16px)]"></i>
+      </button>
+      <button id="filter-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors relative" title="Filter Stream">
+        <i class="ri-filter-3-line text-[clamp(14px,4vw,16px)]"></i>
+        <span id="filter-indicator" class="hidden absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+      </button>
+      <button id="hdr-add-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="Add or Search Feeds">
+        <i class="ri-add-circle-line text-[clamp(14px,4vw,16px)]"></i>
+      </button>
+      <button id="settings-btn" class="p-1 text-gray-400 hover:text-blue-400 transition-colors" title="System Center">
+        <i class="ri-settings-4-line text-[clamp(14px,4vw,16px)]"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Feed Stream Container -->
+  <div id="feed-ctr" class="wear-container no-scrollbar"></div>
+
+  <!-- Fixed Bottom Action Bar -->
+  <div class="fixed bottom-0 left-0 right-0 p-2 pb-[max(12vh,8px,env(safe-area-inset-bottom))] pl-[max(15vw,8px,env(safe-area-inset-left))] pr-[max(15vw,8px,env(safe-area-inset-right))] flex justify-center items-center gap-2 bg-black/95 z-40 border-t border-white/10">
+    <button id="open-add-btn" class="bg-blue-600 hover:bg-blue-500 rounded-full px-4 h-9 flex items-center justify-center gap-1.5 text-white font-bold text-[clamp(10px,3vw,12px)] shadow-lg shadow-blue-900/30 transition-transform active:scale-95">
+      <i class="ri-search-line text-sm"></i>
+      <span>Add / Discover</span>
+    </button>
+    <button id="refresh-btn" class="bg-gray-800/80 hover:text-blue-400 border border-white/10 rounded-full w-9 h-9 flex items-center justify-center text-gray-300 shrink-0 transition-transform active:scale-95" title="Sync Feeds">
+      <i id="refresh-icon" class="ri-refresh-line text-base block"></i>
+    </button>
+  </div>
+
+  <!-- Article Reader Modal -->
+  <div id="reader-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-2.5 px-1 border-b border-white/10 pb-2">
+      <div class="flex items-center gap-1.5 truncate pr-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
+        <span id="rdr-source" class="text-[clamp(10px,3vw,12px)] font-bold text-blue-400 tracking-wide uppercase truncate">SOURCE</span>
+      </div>
+      <button id="rdr-close" class="text-gray-400 hover:text-white p-1 shrink-0"><i class="ri-close-line text-lg"></i></button>
+    </div>
+    <div class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-2.5 pt-1 pb-4 px-1">
+      <div id="rdr-date" class="text-[10px] text-gray-500 font-mono">Just now</div>
+      <h2 id="rdr-title" class="reader-title font-bold text-white m-0">Article Headline</h2>
+      <div id="rdr-body" class="reader-body text-gray-300 whitespace-pre-wrap">Loading article content...</div>
+    </div>
+    <div class="mt-auto pt-2 border-t border-white/10">
+      <a id="rdr-link" href="#" target="_blank" rel="noopener noreferrer" class="w-full h-11 bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/20 rounded-xl text-[clamp(11px,3vw,13px)] font-bold shadow-lg shadow-blue-900/30 transition flex items-center justify-center gap-1.5 no-underline">
+        <span>Open Original</span>
+        <i class="ri-external-link-line"></i>
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter by Source Modal -->
+  <div id="filter-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-3 px-1">
+      <div class="flex items-center gap-1.5">
+        <i class="ri-filter-3-line text-blue-400 text-[clamp(10px,3vw,12px)]"></i>
+        <span class="text-[clamp(9px,2.5vw,11px)] font-bold text-gray-400 tracking-wider uppercase">Filter Stream</span>
+      </div>
+      <button id="flt-close" class="text-gray-400 p-1"><i class="ri-close-line text-lg"></i></button>
+    </div>
+    <div id="filter-list" class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-2 pt-1 pb-4"></div>
+    <div class="mt-auto pt-2 border-t border-white/5">
+      <button id="mark-all-read-btn" class="w-full py-2.5 bg-gray-800/60 border border-white/10 text-gray-300 text-[11px] font-bold rounded-xl active:bg-gray-800/80 transition">
+        MARK ALL AS READ
+      </button>
+    </div>
+  </div>
+
+  <!-- AI Briefing / Recap Modal -->
+  <div id="digest-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-2.5 px-1">
+      <div class="flex items-center gap-1.5">
+        <i class="ri-article-line text-blue-400 text-[clamp(10px,3vw,12px)]"></i>
+        <span class="text-[clamp(9px,2.5vw,11px)] font-bold text-gray-400 tracking-wider uppercase">Briefing Recap</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="regen-digest-btn" class="text-blue-400 hover:text-blue-300 p-1 text-xs" title="Regenerate Briefing"><i class="ri-refresh-line"></i></button>
+        <button id="dig-close" class="text-gray-400 p-1"><i class="ri-close-line text-lg"></i></button>
+      </div>
+    </div>
+    <div class="flex-1 overflow-y-auto no-scrollbar flex flex-col pt-1 pb-4">
+      <div class="flex justify-between items-center mb-2 px-1">
+        <span id="digest-mode-lbl" class="text-[9px] text-blue-400 font-mono uppercase tracking-wider">Local Extractive</span>
+        <span id="digest-tokens-lbl" class="text-[9px] text-gray-500 font-mono">~0 tokens</span>
+      </div>
+      <div id="digest-txt" class="text-gray-300 whitespace-pre-wrap px-1">Generating headline briefing...</div>
+    </div>
+  </div>
+
+  <!-- Add / Discover Feed Modal (Manual Entry + Site Autodiscovery + Search) -->
+  <div id="add-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-2 px-1">
+      <div class="flex items-center gap-1.5">
+        <i class="ri-rss-line text-blue-400 text-[clamp(10px,3vw,12px)]"></i>
+        <span class="text-[clamp(9px,2.5vw,11px)] font-bold text-gray-400 tracking-wider uppercase">Add & Discover Feeds</span>
+      </div>
+      <button id="add-close" class="text-gray-400 p-1"><i class="ri-close-line text-lg"></i></button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-3 pt-1 pb-4">
+      <!-- 1. Manual URL Entry + Site-to-Feed Autodiscovery -->
+      <div class="bg-gray-800/40 border border-white/5 rounded-xl p-2.5 flex flex-col gap-2">
+        <label class="font-bold text-gray-400 tracking-wide uppercase pl-1">Direct URL or Website Autodiscovery</label>
+        <div class="relative">
+          <input type="url" id="feed-url-inp" placeholder="https://example.com or feed.xml" autocomplete="off" class="w-full bg-gray-800/80 text-white rounded-xl p-2.5 pr-10 border border-white/5 focus:outline-none focus:border-blue-500/50">
+          <button id="pst-url-btn" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-400 p-1" title="Paste URL"><i class="ri-clipboard-line"></i></button>
+        </div>
+        <button id="detect-add-btn" class="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/20 rounded-xl text-[11px] font-bold shadow-lg shadow-blue-900/30 transition flex items-center justify-center gap-1.5">
+          <i id="detect-icon" class="ri-radar-line"></i>
+          <span id="detect-btn-txt">ADD / DETECT FEED</span>
+        </button>
+        <!-- Auto-detected feeds container -->
+        <div id="detected-box" class="hidden flex-col gap-1.5 pt-1 border-t border-white/5"></div>
+      </div>
+
+      <!-- 2. Search Topics, Subreddits & Directory -->
+      <div class="bg-gray-800/40 border border-white/5 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex justify-between items-center px-1">
+          <label class="font-bold text-gray-400 tracking-wide uppercase">Search Feeds & Topics</label>
+          <span id="search-status-lbl" class="text-[9px] font-mono text-gray-500">Directory</span>
+        </div>
+        <div class="flex gap-1.5">
+          <div class="relative flex-1">
+            <input type="text" id="feed-search-inp" placeholder="tech, AI, security, r/linux..." autocomplete="off" class="w-full bg-gray-800/80 text-white rounded-xl p-2 pl-3 pr-8 border border-white/5 focus:outline-none focus:border-blue-500/50">
+            <button id="clear-search-btn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-0.5"><i class="ri-close-circle-line"></i></button>
+          </div>
+          <button id="web-search-btn" class="px-3 bg-blue-600/20 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white rounded-xl text-[10px] font-bold shrink-0 transition" title="Search Web & Reddit Feeds">
+            <i class="ri-global-line"></i>
+          </button>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="cat-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+
+        <!-- Search & Directory Results -->
+        <div id="discovery-list" class="flex flex-col gap-1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Center Modal (Feed Manager, AI Config, Font Size & PWA Files) -->
+  <div id="settings-mdl" class="modal-overlay glass-heavy modal-closed">
+    <div class="flex justify-between items-center mb-2 px-1">
+      <div class="flex items-center gap-1.5">
+        <i class="ri-settings-4-line text-blue-400 text-[clamp(10px,3vw,12px)]"></i>
+        <span class="text-[clamp(9px,2.5vw,11px)] font-bold text-gray-400 tracking-wider uppercase">System Center</span>
+      </div>
+      <button id="set-close" class="text-gray-400 p-1"><i class="ri-close-line text-lg"></i></button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-3 pt-1 pb-6">
+      <!-- Subscribed Feeds Manager -->
+      <div class="bg-gray-800/40 border border-white/5 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex justify-between items-center px-1">
+          <label class="font-bold text-gray-400 tracking-wide uppercase">Subscribed Feeds</label>
+          <span id="feed-count-lbl" class="text-[9px] font-mono text-blue-400">3 Active</span>
+        </div>
+        <div id="manage-feeds-list" class="flex flex-col gap-1.5"></div>
+      </div>
+
+      <!-- 4-Step Font Size Slider -->
+      <div class="bg-gray-800/60 border border-white/5 rounded-xl p-2.5">
+        <div class="flex justify-between mb-1.5">
+          <label class="text-gray-400 pl-1 font-bold tracking-wide uppercase">Font Size</label>
+          <span id="fz-val" class="text-[11px] font-bold text-blue-400">18px</span>
+        </div>
+        <input type="range" id="fz-sld" min="0" max="3" step="1" value="0">
+      </div>
+
+      <!-- Optional AI Briefing Provider & API Key -->
+      <div class="flex flex-col gap-2 bg-gray-800/40 border border-white/5 rounded-xl p-2.5">
+        <label class="font-bold text-gray-400 tracking-wide uppercase pl-1">Optional AI Briefing Key</label>
+        <div class="relative">
+          <input type="password" id="api-inp" autocomplete="new-password" placeholder="AIzaSy... / sk-..." class="w-full bg-gray-800/80 text-white rounded-xl p-2.5 pr-10 border border-white/5 focus:outline-none focus:border-blue-500/50">
+          <button id="pst-api-btn" class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-400 p-1" title="Paste Key"><i class="ri-clipboard-line"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5" id="ai-prov-grid"></div>
+        <span class="text-[9px] text-gray-500 pl-1">Leave blank for zero-token local extractive summaries.</span>
+      </div>
+
+      <!-- PWA Package: manifest.json & sw.js -->
+      <div class="bg-gray-800/40 border border-white/5 rounded-xl p-2.5 flex flex-col gap-2">
+        <div class="flex justify-between items-center px-1">
+          <label class="font-bold text-gray-400 tracking-wide uppercase">PWA Offline Package</label>
+          <span id="sw-status-lbl" class="text-[9px] font-mono text-green-400">Ready</span>
+        </div>
+        <span class="text-[9px] text-gray-400 px-1 leading-relaxed">
+          Copy or download <code class="text-blue-300 font-mono">manifest.json</code> and <code class="text-blue-300 font-mono">sw.js</code> into the same folder as <code class="text-blue-300 font-mono">index.html</code> for offline wearable installation.
+        </span>
+
+        <!-- manifest.json row -->
+        <div class="flex items-center justify-between gap-2 bg-black/40 border border-white/5 rounded-xl p-2">
+          <div class="flex flex-col min-w-0">
+            <span class="text-[11px] font-bold text-white font-mono">manifest.json</span>
+            <span class="text-[9px] text-gray-500 truncate">Standalone OLED App Manifest</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="copy-manifest-btn" class="px-2.5 py-1.5 bg-gray-800/80 hover:text-blue-400 border border-white/10 rounded-lg text-[10px] font-bold">Copy</button>
+            <button id="dl-manifest-btn" class="px-2.5 py-1.5 bg-blue-600/20 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white rounded-lg text-[10px] font-bold">Save</button>
+          </div>
+        </div>
+
+        <!-- sw.js row -->
+        <div class="flex items-center justify-between gap-2 bg-black/40 border border-white/5 rounded-xl p-2">
+          <div class="flex flex-col min-w-0">
+            <span class="text-[11px] font-bold text-white font-mono">sw.js</span>
+            <span class="text-[9px] text-gray-500 truncate">Offline Shell + Live Feed Bypass</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="copy-sw-btn" class="px-2.5 py-1.5 bg-gray-800/80 hover:text-blue-400 border border-white/10 rounded-lg text-[10px] font-bold">Copy</button>
+            <button id="dl-sw-btn" class="px-2.5 py-1.5 bg-blue-600/20 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white rounded-lg text-[10px] font-bold">Save</button>
+          </div>
+        </div>
+
+        <!-- index.html download -->
+        <button id="dl-html-btn" class="w-full py-2 bg-blue-600/20 border border-blue-500/30 text-blue-400 hover:bg-blue-600 hover:text-white text-[10px] font-bold rounded-lg transition uppercase tracking-wider">
+          Download index.html
+        </button>
+      </div>
+
+      <!-- Reset Defaults -->
+      <button id="reset-btn" class="w-full py-2.5 bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-bold rounded-xl active:bg-red-500/20 transition uppercase tracking-wider">
+        Clear Cache & Reset Defaults
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Default Preloaded RSS Feeds
+    const DEFAULT_FEEDS = [
+      { id: "f_ars", name: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index", enabled: true },
+      { id: "f_verge", name: "The Verge", url: "https://www.theverge.com/rss/index.xml", enabled: true },
+      { id: "f_hn", name: "Hacker News", url: "https://hnrss.org/frontpage", enabled: true }
+    ];
+
+    // Expanded Categorized RSS Feed Directory for Instant Search & Discovery
+    const FEED_DIRECTORY = [
+      { name: "Ars Technica", url: "https://feeds.arstechnica.com/arstechnica/index", cat: "Tech", tags: "tech hardware science" },
+      { name: "The Verge", url: "https://www.theverge.com/rss/index.xml", cat: "Tech", tags: "gadgets reviews tech" },
+      { name: "Wired", url: "https://www.wired.com/feed/rss", cat: "Tech", tags: "culture science tech" },
+      { name: "TechCrunch", url: "https://techcrunch.com/feed/", cat: "Tech", tags: "startups venture tech" },
+      { name: "9to5Google", url: "https://9to5google.com/feed/", cat: "Tech", tags: "android wearos pixel google" },
+      { name: "Hacker News", url: "https://hnrss.org/frontpage", cat: "AI", tags: "dev programming startups ai" },
+      { name: "OpenAI News", url: "https://openai.com/news/rss.xml", cat: "AI", tags: "llm gpt artificial intelligence" },
+      { name: "MIT Tech Review AI", url: "https://www.technologyreview.com/topic/artificial-intelligence/feed", cat: "AI", tags: "research machine learning" },
+      { name: "Hugging Face Blog", url: "https://huggingface.co/blog/feed.xml", cat: "AI", tags: "open source models dev" },
+      { name: "Krebs on Security", url: "https://krebsonsecurity.com/feed/", cat: "Security", tags: "cybersecurity infosec privacy" },
+      { name: "BleepingComputer", url: "https://www.bleepingcomputer.com/feed/", cat: "Security", tags: "malware vulnerabilities security" },
+      { name: "The Hacker News", url: "https://feeds.feedburner.com/TheHackersNews", cat: "Security", tags: "exploits zero-day cyber" },
+      { name: "IGN All", url: "https://feeds.feedburner.com/ign/all", cat: "Gaming", tags: "games consoles reviews" },
+      { name: "Polygon", url: "https://www.polygon.com/rss/index.xml", cat: "Gaming", tags: "gaming culture indie" },
+      { name: "PC Gamer", url: "https://www.pcgamer.com/rss/", cat: "Gaming", tags: "pc hardware steam games" },
+      { name: "NASA Breaking News", url: "https://www.nasa.gov/rss/dyn/breaking_news.rss", cat: "News", tags: "space science astronomy" },
+      { name: "BBC World News", url: "https://feeds.bbci.co.uk/news/world/rss.xml", cat: "News", tags: "global world headlines" },
+      { name: "NPR Top Stories", url: "https://feeds.npr.org/1001/rss.xml", cat: "News", tags: "world national journalism" },
+      { name: "r/technology", url: "https://www.reddit.com/r/technology/.rss", cat: "Reddit", tags: "reddit community tech" },
+      { name: "r/WearOS", url: "https://www.reddit.com/r/WearOS/.rss", cat: "Reddit", tags: "smartwatch wearable android" },
+      { name: "r/LocalLLaMA", url: "https://www.reddit.com/r/LocalLLaMA/.rss", cat: "Reddit", tags: "local ai models llm" }
+    ];
+
+    const DIRECTORY_CATEGORIES = ["All", "Tech", "AI", "Security", "Gaming", "News", "Reddit"];
+
+    const AI_PROVIDERS = {
+      google: { label: "GOOGLE", url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent" },
+      openrouter: { label: "OPENROUTER", url: "https://openrouter.ai/api/v1/chat/completions" },
+      openai: { label: "OPENAI", url: "https://api.openai.com/v1/chat/completions" },
+      deepseek: { label: "DEEPSEEK", url: "https://api.deepseek.com/chat/completions" }
+    };
+
+    // Embedded PWA manifest.json & sw.js templates for immediate blob registration + Copy/Download
+    const PWA_MANIFEST_OBJ = {
+      name: "CWAI FEED",
+      short_name: "CWAI FEED",
+      description: "OLED-optimized minimalist wearable RSS & Atom feed reader with AI briefing summaries.",
+      version: "1.1.0",
+      start_url: "./index.html",
+      scope: "./",
+      display: "standalone",
+      orientation: "portrait",
+      background_color: "#000000",
+      theme_color: "#000000",
+      categories: ["news", "productivity", "utilities"],
+      icons: [
+        {
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%23000000'/%3E%3Ccircle cx='58' cy='134' r='14' fill='%233b82f6'/%3E%3Cpath d='M44 92a56 56 0 0 1 56 56h20a76 76 0 0 0-76-76v20zm0-36a92 92 0 0 1 92 92h20C156 86.1 105.9 36 44 36v20z' fill='%233b82f6'/%3E%3C/svg%3E",
+          sizes: "192x192",
+          type: "image/svg+xml",
+          purpose: "any maskable"
+        },
+        {
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23000000'/%3E%3Ccircle cx='154' cy='358' r='36' fill='%233b82f6'/%3E%3Cpath d='M118 246a148 148 0 0 1 148 148h54c0-111.6-90.4-202-202-202v54zm0-96c134.8 0 244 109.2 244 244h54c0-164.6-133.4-298-298-298v54z' fill='%233b82f6'/%3E%3C/svg%3E",
+          sizes: "512x512",
+          type: "image/svg+xml",
+          purpose: "any maskable"
+        }
+      ]
+    };
+
+    const PWA_SW_CODE = `// CWAI FEED 1.1 Service Worker (OLED Wearable Offline Shell + Live Feed Bypass)
+const CACHE_NAME = "cwai-feed-v1.1-pwa-cache";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./manifest.json"
+];
+
+// Bypass patterns for live RSS proxies & AI briefing endpoints
+const BYPASS_HOSTS = [
+  "allorigins.win",
+  "rss2json.com",
+  "codetabs.com",
+  "corsproxy.io",
+  "itunes.apple.com",
+  "reddit.com",
+  "generativelanguage.googleapis.com",
+  "openrouter.ai",
+  "api.openai.com",
+  "api.deepseek.com"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  if (BYPASS_HOSTS.some((host) => url.hostname.includes(host))) {
+    event.respondWith(fetch(req));
+    return;
+  }
+
+  // Network-first for HTML navigation, Stale-While-Revalidate for fonts/icons/assets
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match("./index.html"))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});
+`;
+
+    const SZ = [18, 24, 32, 40];
+    const $ = id => document.getElementById(id);
+
+    // Core Application State
+    let state = {
+      feeds: JSON.parse(localStorage.getItem("cwaif_feeds") || "null") || JSON.parse(JSON.stringify(DEFAULT_FEEDS)),
+      articles: JSON.parse(localStorage.getItem("cwaif_articles") || "[]"),
+      readIds: JSON.parse(localStorage.getItem("cwaif_read") || "[]"),
+      activeFilter: localStorage.getItem("cwaif_filter") || "ALL",
+      apiKey: localStorage.getItem("cwaif_key") || "",
+      aiProvider: localStorage.getItem("cwaif_ai_prov") || "google",
+      lastSync: parseInt(localStorage.getItem("cwaif_last_sync") || "0", 10),
+      isSyncing: false,
+      activeCat: "All",
+      webResults: []
+    };
+
+    // DOM References
+    const feedCtr = $("feed-ctr");
+    const hdr = document.querySelector(".header");
+    const syncBadge = $("sync-badge");
+    const statusDot = $("status-dot");
+    const refreshIcon = $("refresh-icon");
+    const toastBox = $("toast-box");
+    const fzSld = $("fz-sld");
+    const fzVal = $("fz-val");
+    const apiInp = $("api-inp");
+
+    // Non-blocking Toast Message
+    let toastTimer = null;
+    function showToast(msg) {
+      toastBox.innerText = msg;
+      toastBox.classList.add("toast-show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastBox.classList.remove("toast-show"), 2200);
+    }
+
+    function saveState() {
+      localStorage.setItem("cwaif_feeds", JSON.stringify(state.feeds));
+      localStorage.setItem("cwaif_articles", JSON.stringify(state.articles.slice(0, 140)));
+      localStorage.setItem("cwaif_read", JSON.stringify(state.readIds.slice(-350)));
+      localStorage.setItem("cwaif_filter", state.activeFilter);
+      localStorage.setItem("cwaif_key", state.apiKey);
+      localStorage.setItem("cwaif_ai_prov", state.aiProvider);
+      localStorage.setItem("cwaif_last_sync", String(state.lastSync));
+    }
+
+    // Auto-Hiding Header on Scroll
+    let lastScroll = 0, hdrHidden = false;
+    feedCtr.addEventListener("scroll", () => {
+      const curr = feedCtr.scrollTop;
+      if (curr > lastScroll && curr > 30 && !hdrHidden) {
+        hdr.style.transform = "translateY(-100%)";
+        hdrHidden = true;
+      } else if (curr < lastScroll && hdrHidden) {
+        hdr.style.transform = "translateY(0)";
+        hdrHidden = false;
+      }
+      lastScroll = curr;
+    }, { passive: true });
+
+    // Font Size 4-Step Slider
+    let savedFzIdx = parseInt(localStorage.getItem("cwaif_fz") || "0", 10);
+    if (isNaN(savedFzIdx) || savedFzIdx < 0 || savedFzIdx > 3) savedFzIdx = 0;
+    fzSld.value = savedFzIdx;
+    document.documentElement.style.setProperty("--b-fz", SZ[savedFzIdx] + "px");
+    fzVal.innerText = SZ[savedFzIdx] + "px";
+
+    fzSld.oninput = () => {
+      const val = SZ[fzSld.value];
+      fzVal.innerText = val + "px";
+      document.documentElement.style.setProperty("--b-fz", val + "px");
+      localStorage.setItem("cwaif_fz", fzSld.value);
+    };
+
+    // AI Provider Auto-Detection & Selector
+    function detectAiProvider(key) {
+      if (key.startsWith("AIza")) return "google";
+      if (key.startsWith("sk-or-")) return "openrouter";
+      if (key.startsWith("sk-proj-") || (key.startsWith("sk-") && key.length > 40)) return "openai";
+      if (key.startsWith("sk-")) return "deepseek";
+      return state.aiProvider;
+    }
+
+    function renderAiProviders() {
+      const grid = $("ai-prov-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+      Object.keys(AI_PROVIDERS).forEach(key => {
+        const btn = document.createElement("button");
+        btn.className = `pill-btn ${state.aiProvider === key ? "pill-active" : ""}`;
+        btn.innerText = AI_PROVIDERS[key].label;
+        btn.onclick = () => {
+          state.aiProvider = key;
+          saveState();
+          renderAiProviders();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    apiInp.value = state.apiKey;
+    apiInp.addEventListener("input", () => {
+      state.apiKey = apiInp.value.trim();
+      if (state.apiKey) state.aiProvider = detectAiProvider(state.apiKey);
+      saveState();
+      renderAiProviders();
+    });
+
+    // Modal Toggle Helper
+    function toggleModal(id, open) {
+      const el = $(id);
+      if (!el) return;
+      if (open) {
+        el.classList.remove("modal-closed");
+        el.classList.add("modal-open");
+      } else {
+        el.classList.remove("modal-open");
+        el.classList.add("modal-closed");
+      }
+    }
+
+    // Navigation & Modal Triggers
+    $("refresh-btn").addEventListener("click", () => syncAllFeeds(true));
+    $("filter-btn").addEventListener("click", () => { renderFilterList(); toggleModal("filter-mdl", true); });
+    $("flt-close").addEventListener("click", () => toggleModal("filter-mdl", false));
+    $("digest-btn").addEventListener("click", () => { toggleModal("digest-mdl", true); generateBriefing(); });
+    $("regen-digest-btn").addEventListener("click", () => generateBriefing(true));
+    $("dig-close").addEventListener("click", () => toggleModal("digest-mdl", false));
+    $("settings-btn").addEventListener("click", () => { renderManageFeeds(); renderAiProviders(); toggleModal("settings-mdl", true); });
+    $("set-close").addEventListener("click", () => toggleModal("settings-mdl", false));
+    $("open-add-btn").addEventListener("click", openAddDiscoverModal);
+    $("hdr-add-btn").addEventListener("click", openAddDiscoverModal);
+    $("add-close").addEventListener("click", () => toggleModal("add-mdl", false));
+    $("rdr-close").addEventListener("click", () => toggleModal("reader-mdl", false));
+
+    function openAddDiscoverModal() {
+      renderCategoryPills();
+      renderDiscoveryResults();
+      toggleModal("add-mdl", true);
+    }
+
+    // Clipboard Paste Helpers
+    $("pst-url-btn").addEventListener("click", async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        $("feed-url-inp").value = txt.trim();
+      } catch (e) {
+        showToast("Clipboard unavailable");
+      }
+    });
+
+    $("pst-api-btn").addEventListener("click", async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        apiInp.value = txt.trim();
+        state.apiKey = apiInp.value;
+        if (state.apiKey) state.aiProvider = detectAiProvider(state.apiKey);
+        saveState();
+        renderAiProviders();
+        showToast("API Key pasted");
+      } catch (e) {
+        showToast("Clipboard unavailable");
+      }
+    });
+
+    // HTML Stripping & Text Sanitizing
+    function cleanText(rawHtml) {
+      if (!rawHtml) return "";
+      const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+      return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatRelativeTime(ts) {
+      if (!ts) return "Recent";
+      const diffSec = Math.floor((Date.now() - ts) / 1000);
+      if (diffSec < 60) return "Just now";
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      const days = Math.floor(hrs / 24);
+      if (days < 7) return `${days}d ago`;
+      return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    }
+
+    // CORS-Safe Raw Text Fetcher with Proxy Fallback Chain
+    async function fetchRawViaProxy(targetUrl, timeoutMs = 8000) {
+      const encoded = encodeURIComponent(targetUrl);
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encoded}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encoded}`
+      ];
+      for (const pUrl of proxies) {
+        try {
+          const res = await fetch(pUrl, { signal: AbortSignal.timeout(timeoutMs) });
+          if (res.ok) {
+            const text = await res.text();
+            if (text && text.trim().length > 20) return text;
+          }
+        } catch (e) { /* Try next proxy */ }
+      }
+      return null;
+    }
+
+    // Parse XML (RSS 2.0 / Atom) into Normalized Articles
+    function parseXmlFeed(xmlText, feedObj) {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, "text/xml");
+      if (xml.querySelector("parsererror")) throw new Error("Invalid XML");
+
+      const feedTitle = cleanText(xml.querySelector("channel > title, feed > title")?.textContent || "") || feedObj.name;
+      const items = [];
+      const rssItems = xml.querySelectorAll("item");
+      const atomEntries = xml.querySelectorAll("entry");
+
+      if (rssItems.length > 0) {
+        rssItems.forEach((item, idx) => {
+          if (idx >= 15) return;
+          const title = cleanText(item.querySelector("title")?.textContent || "Untitled");
+          const link = (item.querySelector("link")?.textContent || "").trim();
+          const descRaw = item.querySelector("content\\:encoded, encoded")?.textContent ||
+                          item.querySelector("description")?.textContent || "";
+          const pubStr = item.querySelector("pubDate, dc\\:date, date")?.textContent || "";
+          const timestamp = pubStr ? Date.parse(pubStr) || Date.now() - idx * 60000 : Date.now() - idx * 60000;
+          const guid = (item.querySelector("guid")?.textContent || link || `${feedObj.id}_${title}`).trim();
+
+          items.push({
+            id: guid,
+            feedId: feedObj.id,
+            source: feedObj.name || feedTitle,
+            title,
+            link,
+            snippet: cleanText(descRaw) || "Tap to read full article details.",
+            fullText: cleanText(descRaw) || title,
+            timestamp
+          });
+        });
+      } else if (atomEntries.length > 0) {
+        atomEntries.forEach((entry, idx) => {
+          if (idx >= 15) return;
+          const title = cleanText(entry.querySelector("title")?.textContent || "Untitled");
+          const linkEl = entry.querySelector("link[rel='alternate']") || entry.querySelector("link");
+          const link = (linkEl?.getAttribute("href") || linkEl?.textContent || "").trim();
+          const descRaw = entry.querySelector("content")?.textContent ||
+                          entry.querySelector("summary")?.textContent || "";
+          const pubStr = entry.querySelector("updated, published")?.textContent || "";
+          const timestamp = pubStr ? Date.parse(pubStr) || Date.now() - idx * 60000 : Date.now() - idx * 60000;
+          const guid = (entry.querySelector("id")?.textContent || link || `${feedObj.id}_${title}`).trim();
+
+          items.push({
+            id: guid,
+            feedId: feedObj.id,
+            source: feedObj.name || feedTitle,
+            title,
+            link,
+            snippet: cleanText(descRaw) || "Tap to read full article details.",
+            fullText: cleanText(descRaw) || title,
+            timestamp
+          });
+        });
+      }
+      return { feedTitle, items };
+    }
+
+    // Fetch Single Feed with Multi-Proxy Fallback Chain
+    async function fetchSingleFeed(feedObj) {
+      const encoded = encodeURIComponent(feedObj.url);
+
+      // 1. Primary Raw XML Proxy
+      const rawXml = await fetchRawViaProxy(feedObj.url, 8500);
+      if (rawXml) {
+        try {
+          const parsed = parseXmlFeed(rawXml, feedObj);
+          if (parsed.items.length > 0) return parsed.items;
+        } catch (e) { /* Fallback to JSON proxy */ }
+      }
+
+      // 2. Secondary Proxy: rss2json JSON endpoint
+      try {
+        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encoded}`, { signal: AbortSignal.timeout(8500) });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === "ok" && Array.isArray(data.items)) {
+            return data.items.slice(0, 15).map((item, idx) => ({
+              id: item.guid || item.link || `${feedObj.id}_${idx}`,
+              feedId: feedObj.id,
+              source: feedObj.name,
+              title: cleanText(item.title || "Untitled"),
+              link: item.link || "",
+              snippet: cleanText(item.description || item.content || "") || "Tap to read full article.",
+              fullText: cleanText(item.content || item.description || item.title || ""),
+              timestamp: item.pubDate ? Date.parse(item.pubDate.replace(/-/g, "/")) || Date.now() : Date.now()
+            }));
+          }
+        }
+      } catch (e) { /* Exhausted */ }
+
+      return null;
+    }
+
+    // Site-to-Feed Autodiscovery Engine (Handles both direct RSS URLs & Website Homepages)
+    async function detectOrSubscribeUrl() {
+      const inputEl = $("feed-url-inp");
+      const detectedBox = $("detected-box");
+      const btnTxt = $("detect-btn-txt");
+      const btnIcon = $("detect-icon");
+
+      let raw = inputEl.value.trim();
+      if (!raw) {
+        showToast("Enter a URL or domain");
+        return;
+      }
+
+      // Support shorthand subreddit input like "r/linux"
+      if (/^r\/[a-zA-Z0-9_]+$/i.test(raw)) {
+        raw = `https://www.reddit.com/${raw}/.rss`;
+      } else if (!/^https?:\/\//i.test(raw)) {
+        raw = "https://" + raw;
+      }
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(raw);
+      } catch (e) {
+        showToast("Invalid URL format");
+        return;
+      }
+
+      btnTxt.innerText = "DETECTING...";
+      btnIcon.className = "ri-loader-4-line animate-spin";
+      detectedBox.classList.add("hidden");
+      detectedBox.innerHTML = "";
+
+      const candidates = [];
+      const seenUrls = new Set();
+      const addCandidate = (title, url) => {
+        try {
+          const absUrl = new URL(url, parsedUrl.origin).href;
+          if (!seenUrls.has(absUrl)) {
+            seenUrls.add(absUrl);
+            candidates.push({ name: title || parsedUrl.hostname.replace(/^www\./, ""), url: absUrl });
+          }
+        } catch (e) {}
+      };
+
+      // Step 1: Fetch target URL and check if it is already XML or HTML with <link rel="alternate">
+      const content = await fetchRawViaProxy(parsedUrl.href, 8000);
+      if (content) {
+        try {
+          const parsedDirect = parseXmlFeed(content, { id: "probe", name: parsedUrl.hostname.replace(/^www\./, "") });
+          if (parsedDirect.items.length > 0) {
+            // Direct valid RSS/Atom URL! Subscribe immediately
+            resetDetectBtn();
+            inputEl.value = "";
+            await subscribeToFeed(parsedDirect.feedTitle, parsedUrl.href, true);
+            return;
+          }
+        } catch (e) {
+          // Not XML -> Parse HTML for <link rel="alternate" type="application/rss+xml|atom+xml">
+          const htmlDoc = new DOMParser().parseFromString(content, "text/html");
+          const altLinks = htmlDoc.querySelectorAll('link[rel~="alternate"][type*="rss"], link[rel~="alternate"][type*="atom"], link[rel~="alternate"][type*="xml"]');
+          altLinks.forEach(lnk => {
+            const href = lnk.getAttribute("href");
+            const title = lnk.getAttribute("title") || parsedUrl.hostname.replace(/^www\./, "");
+            if (href) addCandidate(title, href);
+          });
+        }
+      }
+
+      // Step 2: If no <link> tags found, probe common RSS paths on that domain
+      if (candidates.length === 0) {
+        const commonPaths = ["/feed", "/rss", "/rss.xml", "/atom.xml", "/feed.xml"];
+        await Promise.all(commonPaths.map(async path => {
+          const testUrl = parsedUrl.origin + path;
+          const probeXml = await fetchRawViaProxy(testUrl, 5000);
+          if (probeXml) {
+            try {
+              const check = parseXmlFeed(probeXml, { id: "p", name: parsedUrl.hostname.replace(/^www\./, "") });
+              if (check.items.length > 0) addCandidate(check.feedTitle, testUrl);
+            } catch (e) {}
+          }
+        }));
+      }
+
+      resetDetectBtn();
+
+      if (candidates.length === 0) {
+        showToast("No RSS feed detected at URL");
+        return;
+      }
+
+      if (candidates.length === 1) {
+        inputEl.value = "";
+        await subscribeToFeed(candidates[0].name, candidates[0].url, true);
+        return;
+      }
+
+      // Render multiple discovered feeds for one-tap selection
+      detectedBox.classList.remove("hidden");
+      detectedBox.classList.add("flex");
+      const headerLbl = document.createElement("div");
+      headerLbl.className = "text-[9px] font-bold text-blue-400 uppercase tracking-wider px-1";
+      headerLbl.innerText = `Detected ${candidates.length} Feeds:`;
+      detectedBox.appendChild(headerLbl);
+
+      candidates.forEach(cand => {
+        detectedBox.appendChild(createDiscoveryRow(cand.name, cand.url, "Detected"));
+      });
+    }
+
+    function resetDetectBtn() {
+      $("detect-btn-txt").innerText = "ADD / DETECT FEED";
+      $("detect-icon").className = "ri-radar-line";
+    }
+
+    // Subscribe / Unsubscribe Helper
+    async function subscribeToFeed(name, url, closeAfter = false) {
+      const existing = state.feeds.find(f => f.url.toLowerCase() === url.toLowerCase());
+      if (existing) {
+        showToast(`${existing.name} already subscribed`);
+        return;
+      }
+
+      const newFeed = {
+        id: "f_" + Date.now() + "_" + Math.floor(Math.random() * 100),
+        name: name || "Custom Feed",
+        url: url,
+        enabled: true
+      };
+
+      state.feeds.unshift(newFeed);
+      saveState();
+      renderDiscoveryResults();
+      showToast(`Subscribed to ${newFeed.name}`);
+
+      if (closeAfter) toggleModal("add-mdl", false);
+      await syncAllFeeds(false);
+    }
+
+    $("detect-add-btn").addEventListener("click", detectOrSubscribeUrl);
+    $("feed-url-inp").addEventListener("keypress", e => { if (e.key === "Enter") detectOrSubscribeUrl(); });
+
+    // Search & Topic Discovery Engine (Local Directory + Live Web/Reddit Search)
+    function renderCategoryPills() {
+      const box = $("cat-pills");
+      box.innerHTML = "";
+      DIRECTORY_CATEGORIES.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.className = `pill-btn shrink-0 ${state.activeCat === cat ? "pill-active" : ""}`;
+        btn.innerText = cat;
+        btn.onclick = () => {
+          state.activeCat = cat;
+          state.webResults = [];
+          renderCategoryPills();
+          renderDiscoveryResults();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function createDiscoveryRow(name, url, badgeText) {
+      const isSub = state.feeds.some(f => f.url.toLowerCase() === url.toLowerCase());
+      const row = document.createElement("div");
+      row.className = "flex items-center justify-between gap-2 bg-black/40 border border-white/5 rounded-xl p-2";
+
+      const info = document.createElement("div");
+      info.className = "flex flex-col min-w-0 flex-1";
+      info.innerHTML = `
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-white truncate">${escapeHtml(name)}</span>
+          <span class="text-[8px] font-mono text-blue-400 bg-blue-600/20 px-1 rounded shrink-0">${escapeHtml(badgeText)}</span>
+        </div>
+        <span class="text-[9px] text-gray-500 font-mono truncate">${escapeHtml(url)}</span>
+      `;
+
+      const actBtn = document.createElement("button");
+      actBtn.className = isSub
+        ? "px-2.5 py-1.5 bg-blue-600/20 border border-blue-500/30 text-blue-400 rounded-lg text-[10px] font-bold shrink-0"
+        : "px-2.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[10px] font-bold shrink-0 transition-transform active:scale-95";
+      actBtn.innerText = isSub ? "✓ Added" : "+ Add";
+      actBtn.onclick = () => {
+        if (isSub) {
+          showToast("Already subscribed");
+        } else {
+          subscribeToFeed(name, url, false);
+        }
+      };
+
+      row.appendChild(info);
+      row.appendChild(actBtn);
+      return row;
+    }
+
+    function renderDiscoveryResults() {
+      const list = $("discovery-list");
+      const statusLbl = $("search-status-lbl");
+      const query = $("feed-search-inp").value.trim().toLowerCase();
+      list.innerHTML = "";
+
+      // Combine live web results (if searched) + matching built-in directory items
+      let matches = FEED_DIRECTORY.filter(item => {
+        const catMatch = state.activeCat === "All" || item.cat === state.activeCat;
+        if (!catMatch) return false;
+        if (!query) return true;
+        return (
+          item.name.toLowerCase().includes(query) ||
+          item.cat.toLowerCase().includes(query) ||
+          item.tags.toLowerCase().includes(query) ||
+          item.url.toLowerCase().includes(query)
+        );
+      });
+
+      const combined = [...state.webResults];
+      matches.forEach(m => {
+        if (!combined.some(c => c.url.toLowerCase() === m.url.toLowerCase())) {
+          combined.push({ name: m.name, url: m.url, badge: m.cat });
+        }
+      });
+
+      // Offer instant Subreddit RSS card if user types a topic or r/subreddit
+      if (query) {
+        const cleanSub = query.replace(/^r\//i, "").replace(/[^a-zA-Z0-9_]/g, "");
+        if (cleanSub.length >= 2) {
+          const redditUrl = `https://www.reddit.com/r/${cleanSub}/.rss`;
+          if (!combined.some(c => c.url.toLowerCase() === redditUrl.toLowerCase())) {
+            combined.push({ name: `r/${cleanSub}`, url: redditUrl, badge: "Reddit RSS" });
+          }
+        }
+      }
+
+      statusLbl.innerText = state.webResults.length > 0 ? `${combined.length} Web + Dir` : `${combined.length} Feeds`;
+
+      if (combined.length === 0) {
+        list.innerHTML = `<div class="text-[10px] text-gray-500 text-center py-3">No local matches. Tap the globe icon to search web feeds.</div>`;
+        return;
+      }
+
+      combined.slice(0, 18).forEach(item => {
+        list.appendChild(createDiscoveryRow(item.name, item.url, item.badge));
+      });
+    }
+
+    // Live Public Feed Discovery Search (iTunes Podcast/Feed API + Subreddit Feed)
+    async function searchWebFeeds() {
+      const query = $("feed-search-inp").value.trim();
+      const statusLbl = $("search-status-lbl");
+      if (!query) {
+        showToast("Type a keyword to search");
+        return;
+      }
+
+      statusLbl.innerText = "Searching...";
+      statusLbl.className = "text-[9px] font-mono text-yellow-400";
+
+      const discovered = [];
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=podcast&limit=8`, {
+          signal: AbortSignal.timeout(7000)
+        });
+        if (res.ok) {
+          const json = await res.json();
+          (json.results || []).forEach(r => {
+            if (r.feedUrl) {
+              discovered.push({
+                name: r.collectionName || r.trackName || query,
+                url: r.feedUrl,
+                badge: "Web Feed"
+              });
+            }
+          });
+        }
+      } catch (e) { /* Fallback gracefully to directory + subreddit */ }
+
+      state.webResults = discovered;
+      statusLbl.className = "text-[9px] font-mono text-green-400";
+      renderDiscoveryResults();
+      if (discovered.length > 0) showToast(`Found ${discovered.length} web feeds`);
+      else showToast("Showing directory & Reddit feeds");
+    }
+
+    const searchInp = $("feed-search-inp");
+    const clearSearchBtn = $("clear-search-btn");
+    searchInp.addEventListener("input", () => {
+      state.webResults = [];
+      if (searchInp.value.trim()) clearSearchBtn.classList.remove("hidden");
+      else clearSearchBtn.classList.add("hidden");
+      renderDiscoveryResults();
+    });
+    searchInp.addEventListener("keypress", e => { if (e.key === "Enter") searchWebFeeds(); });
+    clearSearchBtn.addEventListener("click", () => {
+      searchInp.value = "";
+      state.webResults = [];
+      clearSearchBtn.classList.add("hidden");
+      renderDiscoveryResults();
+    });
+    $("web-search-btn").addEventListener("click", searchWebFeeds);
+
+    // Sync All Enabled Feeds
+    async function syncAllFeeds(manual = false) {
+      if (state.isSyncing) return;
+      const activeFeeds = state.feeds.filter(f => f.enabled);
+      if (!activeFeeds.length) {
+        state.articles = [];
+        renderFeedStream();
+        setSyncStatus("Static", "text-gray-500", false);
+        return;
+      }
+
+      state.isSyncing = true;
+      setSyncStatus("Syncing...", "text-yellow-400", true);
+
+      let fetchedPool = [];
+      let successCount = 0;
+
+      const results = await Promise.all(activeFeeds.map(f => fetchSingleFeed(f)));
+      results.forEach((items, i) => {
+        if (items && items.length > 0) {
+          successCount++;
+          fetchedPool.push(...items);
+        } else {
+          const cachedForFeed = state.articles.filter(a => a.feedId === activeFeeds[i].id);
+          fetchedPool.push(...cachedForFeed);
+        }
+      });
+
+      const seen = new Set();
+      const deduped = [];
+      fetchedPool
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        .forEach(art => {
+          const key = art.id || art.title.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            deduped.push(art);
+          }
+        });
+
+      state.articles = deduped;
+      state.isSyncing = false;
+
+      if (successCount > 0) {
+        state.lastSync = Date.now();
+        setSyncStatus("Synced", "text-green-400", false);
+        if (manual) showToast(`Synced ${deduped.length} stories`);
+      } else {
+        setSyncStatus("Static", "text-gray-400", false);
+        if (manual) showToast("Using cached feed");
+      }
+
+      saveState();
+      renderFeedStream();
+    }
+
+    function setSyncStatus(label, colorClass, spinning) {
+      syncBadge.innerText = label;
+      syncBadge.className = `text-[9px] font-semibold ml-1 ${colorClass}`;
+      if (spinning) {
+        refreshIcon.classList.add("animate-spin", "text-blue-400");
+        statusDot.className = "w-1.5 h-1.5 rounded-full bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.7)]";
+      } else {
+        refreshIcon.classList.remove("animate-spin", "text-blue-400");
+        statusDot.className = "w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]";
+      }
+    }
+
+    // Render Main Stream of OLED Feed Cards
+    function renderFeedStream() {
+      feedCtr.innerHTML = "";
+
+      const filterDot = $("filter-indicator");
+      if (state.activeFilter !== "ALL") filterDot.classList.remove("hidden");
+      else filterDot.classList.add("hidden");
+
+      const enabledIds = new Set(state.feeds.filter(f => f.enabled).map(f => f.id));
+      let visible = state.articles.filter(a => enabledIds.has(a.feedId));
+
+      if (state.activeFilter === "UNREAD") {
+        visible = visible.filter(a => !state.readIds.includes(a.id));
+      } else if (state.activeFilter !== "ALL") {
+        visible = visible.filter(a => a.feedId === state.activeFilter);
+      }
+
+      if (visible.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "feed-card animate-enter-card text-center py-6";
+        empty.style.opacity = "1";
+        empty.innerHTML = `
+          <div class="text-blue-400 font-bold card-title mb-1">${state.isSyncing ? "Fetching Headlines..." : "No Articles Found"}</div>
+          <div class="card-snippet">${state.isSyncing ? "Connecting to RSS sources..." : "Tap Add / Discover below or adjust your source filters."}</div>
+        `;
+        feedCtr.appendChild(empty);
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      visible.forEach((art, idx) => {
+        const isRead = state.readIds.includes(art.id);
+        const card = document.createElement("article");
+        card.className = `feed-card animate-enter-card ${isRead ? "read" : "unread"}`;
+        card.style.animationDelay = `${Math.min(idx * 25, 250)}ms`;
+
+        card.innerHTML = `
+          <div class="flex justify-between items-center gap-2 card-meta">
+            <span class="font-bold ${isRead ? "text-gray-400" : "text-blue-400"} truncate">${escapeHtml(art.source)}</span>
+            <span class="text-gray-500 shrink-0">${formatRelativeTime(art.timestamp)}</span>
+          </div>
+          <h3 class="card-title m-0">${escapeHtml(art.title)}</h3>
+          <p class="card-snippet m-0">${escapeHtml(art.snippet)}</p>
+        `;
+
+        card.onclick = () => openArticleReader(art);
+        frag.appendChild(card);
+      });
+
+      feedCtr.appendChild(frag);
+    }
+
+    // Distraction-Free Article Reader Modal
+    function openArticleReader(art) {
+      if (!state.readIds.includes(art.id)) {
+        state.readIds.push(art.id);
+        saveState();
+        renderFeedStream();
+      }
+
+      $("rdr-source").innerText = art.source;
+      $("rdr-date").innerText = art.timestamp
+        ? new Date(art.timestamp).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+        : "Recent";
+      $("rdr-title").innerText = art.title;
+      $("rdr-body").innerText = art.fullText || art.snippet;
+
+      const linkBtn = $("rdr-link");
+      if (art.link) {
+        linkBtn.href = art.link;
+        linkBtn.style.display = "flex";
+      } else {
+        linkBtn.style.display = "none";
+      }
+
+      toggleModal("reader-mdl", true);
+    }
+
+    // Source Filter Modal
+    function renderFilterList() {
+      const list = $("filter-list");
+      list.innerHTML = "";
+
+      const enabledIds = new Set(state.feeds.filter(f => f.enabled).map(f => f.id));
+      const activeArticles = state.articles.filter(a => enabledIds.has(a.feedId));
+      const unreadCount = activeArticles.filter(a => !state.readIds.includes(a.id)).length;
+
+      // All Feeds Option
+      const allBtn = document.createElement("button");
+      allBtn.className = `session-item flex justify-between items-center ${state.activeFilter === "ALL" ? "session-active" : ""}`;
+      allBtn.innerHTML = `<span class="font-bold">All Active Feeds</span><span class="text-[10px] text-blue-400 font-mono">${activeArticles.length}</span>`;
+      allBtn.onclick = () => { state.activeFilter = "ALL"; saveState(); renderFeedStream(); toggleModal("filter-mdl", false); };
+      list.appendChild(allBtn);
+
+      // Unread Only Option
+      const unreadBtn = document.createElement("button");
+      unreadBtn.className = `session-item flex justify-between items-center ${state.activeFilter === "UNREAD" ? "session-active" : ""}`;
+      unreadBtn.innerHTML = `<span class="font-bold text-blue-300">Unread Only</span><span class="text-[10px] text-blue-400 font-mono">${unreadCount}</span>`;
+      unreadBtn.onclick = () => { state.activeFilter = "UNREAD"; saveState(); renderFeedStream(); toggleModal("filter-mdl", false); };
+      list.appendChild(unreadBtn);
+
+      // Individual Subscribed Sources
+      state.feeds.filter(f => f.enabled).forEach(feed => {
+        const count = activeArticles.filter(a => a.feedId === feed.id).length;
+        const btn = document.createElement("button");
+        btn.className = `session-item flex justify-between items-center ${state.activeFilter === feed.id ? "session-active" : ""}`;
+        btn.innerHTML = `<span class="truncate pr-2">${escapeHtml(feed.name)}</span><span class="text-[10px] text-gray-400 font-mono shrink-0">${count}</span>`;
+        btn.onclick = () => { state.activeFilter = feed.id; saveState(); renderFeedStream(); toggleModal("filter-mdl", false); };
+        list.appendChild(btn);
+      });
+    }
+
+    $("mark-all-read-btn").addEventListener("click", () => {
+      state.articles.forEach(a => {
+        if (!state.readIds.includes(a.id)) state.readIds.push(a.id);
+      });
+      saveState();
+      renderFeedStream();
+      toggleModal("filter-mdl", false);
+      showToast("All stories marked read");
+    });
+
+    // AI Briefing / Recap Generator with Token Estimation
+    let cachedBriefing = "";
+    async function generateBriefing(force = false) {
+      const txtEl = $("digest-txt");
+      const modeEl = $("digest-mode-lbl");
+      const tokEl = $("digest-tokens-lbl");
+
+      const unreadStories = state.articles.filter(a => !state.readIds.includes(a.id));
+      const pool = (unreadStories.length > 0 ? unreadStories : state.articles).slice(0, 12);
+
+      if (!pool.length) {
+        txtEl.innerText = "No headlines available yet. Sync your feeds first.";
+        tokEl.innerText = "~0 tokens";
+        return;
+      }
+
+      const headlinesPrompt = pool
+        .map((a, i) => `${i + 1}. [${a.source}] ${a.title} - ${a.snippet}`)
+        .join("\n");
+
+      const estInputTokens = Math.ceil((headlinesPrompt.length + 180) / 4);
+
+      if (cachedBriefing && !force && !state.apiKey) {
+        txtEl.innerHTML = cachedBriefing;
+        tokEl.innerText = "0 API tokens (Local)";
+        return;
+      }
+
+      if (state.apiKey) {
+        modeEl.innerText = `Cloud AI (${state.aiProvider.toUpperCase()})`;
+        tokEl.innerText = `~${estInputTokens + 160} tokens`;
+        txtEl.innerText = "Synthesizing briefing...";
+
+        try {
+          let summaryText = "";
+          const sysPrompt = "You are a concise smartwatch news anchor. Summarize these headlines into 4-5 ultra-crisp bullet points using • bullets. Bold key topics with **text**. Keep under 120 words.";
+
+          if (state.aiProvider === "google") {
+            const res = await fetch(`${AI_PROVIDERS.google.url}?key=${state.apiKey}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: `${sysPrompt}\n\nHeadlines:\n${headlinesPrompt}` }] }]
+              })
+            });
+            const json = await res.json();
+            summaryText = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          } else {
+            const modelMap = {
+              openrouter: "google/gemini-2.0-flash-001",
+              openai: "gpt-4o-mini",
+              deepseek: "deepseek-chat"
+            };
+            const headers = { "Content-Type": "application/json", "Authorization": `Bearer ${state.apiKey}` };
+            if (state.aiProvider === "openrouter") {
+              headers["HTTP-Referer"] = window.location.href;
+              headers["X-Title"] = "CWAI FEED 1.1";
+            }
+            const res = await fetch(AI_PROVIDERS[state.aiProvider].url, {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                model: modelMap[state.aiProvider] || "gpt-4o-mini",
+                messages: [{ role: "system", content: sysPrompt }, { role: "user", content: headlinesPrompt }]
+              })
+            });
+            const json = await res.json();
+            summaryText = json?.choices?.[0]?.message?.content || "";
+          }
+
+          if (summaryText) {
+            const actualTotal = estInputTokens + Math.ceil(summaryText.length / 4);
+            tokEl.innerText = `~${actualTotal} tokens`;
+            const formatted = escapeHtml(summaryText).replace(/\*\*(.*?)\*\*/g, '<b class="text-white font-semibold">$1</b>');
+            cachedBriefing = formatted;
+            txtEl.innerHTML = formatted;
+            return;
+          }
+        } catch (err) {
+          modeEl.innerText = "Local Extractive Fallback";
+        }
+      } else {
+        modeEl.innerText = "Local Extractive Summary";
+        tokEl.innerText = `0 API tokens (~${estInputTokens} text)`;
+      }
+
+      const bullets = pool.slice(0, 6).map(item => {
+        const cleanTitle = escapeHtml(item.title);
+        const src = escapeHtml(item.source);
+        return `• <b class="text-blue-400 font-semibold">${src}:</b> <span class="text-white">${cleanTitle}</span>`;
+      }).join("\n\n");
+
+      cachedBriefing = bullets;
+      txtEl.innerHTML = bullets;
+    }
+
+    // System Center: Manage Subscribed Feeds
+    function renderManageFeeds() {
+      const box = $("manage-feeds-list");
+      const countLbl = $("feed-count-lbl");
+      box.innerHTML = "";
+
+      const activeCount = state.feeds.filter(f => f.enabled).length;
+      countLbl.innerText = `${activeCount}/${state.feeds.length} Active`;
+
+      state.feeds.forEach(feed => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 bg-black/40 border border-white/5 rounded-xl p-2";
+
+        const toggleBtn = document.createElement("button");
+        toggleBtn.className = "flex items-center gap-2 flex-1 min-w-0 text-left";
+        toggleBtn.innerHTML = `
+          <span class="w-2 h-2 rounded-full shrink-0 ${feed.enabled ? "bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.7)]" : "bg-gray-600"}"></span>
+          <div class="flex flex-col min-w-0">
+            <span class="text-[11px] font-bold ${feed.enabled ? "text-white" : "text-gray-500"} truncate">${escapeHtml(feed.name)}</span>
+            <span class="text-[9px] text-gray-500 font-mono truncate">${escapeHtml(feed.url)}</span>
+          </div>
+        `;
+        toggleBtn.onclick = () => {
+          feed.enabled = !feed.enabled;
+          if (!feed.enabled && state.activeFilter === feed.id) state.activeFilter = "ALL";
+          saveState();
+          renderManageFeeds();
+          renderFeedStream();
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "p-2 text-gray-500 hover:text-red-400 transition-colors shrink-0";
+        delBtn.innerHTML = '<i class="ri-delete-bin-line text-sm"></i>';
+        delBtn.onclick = () => {
+          state.feeds = state.feeds.filter(f => f.id !== feed.id);
+          state.articles = state.articles.filter(a => a.feedId !== feed.id);
+          if (state.activeFilter === feed.id) state.activeFilter = "ALL";
+          saveState();
+          renderManageFeeds();
+          renderFeedStream();
+          showToast(`Removed ${feed.name}`);
+        };
+
+        row.appendChild(toggleBtn);
+        row.appendChild(delBtn);
+        box.appendChild(row);
+      });
+    }
+
+    // PWA Export / Copy / Download Utilities
+    async function copyTextToClipboard(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`Copied ${label}`);
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(`Copied ${label}`);
+      }
+    }
+
+    function downloadTextFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Saved ${filename}`);
+    }
+
+    const manifestJsonString = JSON.stringify(PWA_MANIFEST_OBJ, null, 2);
+
+    $("copy-manifest-btn").addEventListener("click", () => copyTextToClipboard(manifestJsonString, "manifest.json"));
+    $("dl-manifest-btn").addEventListener("click", () => downloadTextFile("manifest.json", manifestJsonString, "application/manifest+json"));
+    $("copy-sw-btn").addEventListener("click", () => copyTextToClipboard(PWA_SW_CODE, "sw.js"));
+    $("dl-sw-btn").addEventListener("click", () => downloadTextFile("sw.js", PWA_SW_CODE, "application/javascript"));
+    $("dl-html-btn").addEventListener("click", () => {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      downloadTextFile("index.html", fullHtml, "text/html");
+    });
+
+    // Clear Cache & Reset Defaults
+    $("reset-btn").addEventListener("click", () => {
+      state.feeds = JSON.parse(JSON.stringify(DEFAULT_FEEDS));
+      state.articles = [];
+      state.readIds = [];
+      state.activeFilter = "ALL";
+      cachedBriefing = "";
+      saveState();
+      renderManageFeeds();
+      toggleModal("settings-mdl", false);
+      showToast("Defaults restored");
+      syncAllFeeds(true);
+    });
+
+    // Dynamic PWA Manifest Blob Fallback + Service Worker Registration
+    function initPwaSupport() {
+      const swStatus = $("sw-status-lbl");
+      try {
+        if (window.location.protocol === "file:" || window.location.protocol === "blob:" || window.location.protocol === "about:") {
+          const manifestBlob = new Blob([manifestJsonString], { type: "application/manifest+json" });
+          $("pwa-manifest-link").href = URL.createObjectURL(manifestBlob);
+          if (swStatus) swStatus.innerText = "Export Ready";
+          return;
+        }
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("sw.js")
+            .then(() => { if (swStatus) swStatus.innerText = "Active"; })
+            .catch(() => {
+              const manifestBlob = new Blob([manifestJsonString], { type: "application/manifest+json" });
+              $("pwa-manifest-link").href = URL.createObjectURL(manifestBlob);
+              if (swStatus) swStatus.innerText = "Export Ready";
+            });
+        }
+      } catch (e) {}
+    }
+
+    // Boot Application
+    window.addEventListener("load", () => {
+      initPwaSupport();
+      renderFeedStream();
+      if (!state.articles.length || Date.now() - state.lastSync > 600000) {
+        syncAllFeeds(false);
+      } else {
+        setSyncStatus("Synced", "text-green-400", false);
+      }
+    });
+  </script>
+</body>
+</html>
